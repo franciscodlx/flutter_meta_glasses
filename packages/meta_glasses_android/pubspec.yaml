@@ -1,0 +1,30 @@
+name: meta_glasses_android
+description: Android implementation of meta_glasses on Meta Wearables Device Access Toolkit 1.1.1.
+version: 0.1.0
+repository: https://github.com/franciscodlx/flutter_meta_glasses
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+  flutter: '>=3.35.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  meta: ^1.15.0
+  meta_glasses_platform_interface: ^0.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  pigeon: ^29.0.1
+
+flutter:
+  plugin:
+    implements: meta_glasses
+    platforms:
+      android:
+        package: dev.franciscodlx.meta_glasses_android
+        pluginClass: MetaGlassesAndroidPlugin
+        dartPluginClass: MetaGlassesAndroid

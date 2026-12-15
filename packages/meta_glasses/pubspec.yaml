@@ -1,0 +1,31 @@
+name: meta_glasses
+description: Ray-Ban Meta glasses in Flutter on Meta Wearables Device Access Toolkit (iOS + Android). Register with Meta AI, camera permission, photos with automatic recovery, live status and simulated glasses.
+version: 0.1.0
+repository: https://github.com/franciscodlx/flutter_meta_glasses
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+  flutter: '>=3.35.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  meta_glasses_android: ^0.1.0
+  meta_glasses_ios: ^0.1.0
+  meta_glasses_platform_interface: ^0.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  fake_async: ^1.3.0
+  flutter_lints: ^6.0.0
+  plugin_platform_interface: ^2.0.2
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        default_package: meta_glasses_android
+      ios:
+        default_package: meta_glasses_ios

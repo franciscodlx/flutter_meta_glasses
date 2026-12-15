@@ -1,0 +1,19 @@
+name: meta_glasses_platform_interface
+description: Common platform interface of meta_glasses, Ray-Ban Meta glasses for Flutter.
+version: 0.1.0
+repository: https://github.com/franciscodlx/flutter_meta_glasses
+resolution: workspace
+
+environment:
+  sdk: ^3.9.0
+  flutter: '>=3.35.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  plugin_platform_interface: ^2.0.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

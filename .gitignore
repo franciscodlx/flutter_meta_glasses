@@ -1,0 +1,24 @@
+.DS_Store
+.dart_tool/
+.idea/
+*.iml
+.vscode/
+build/
+coverage/
+doc/api/
+.flutter-plugins
+.flutter-plugins-dependencies
+.build/
+.swiftpm/
+local.properties
+node_modules/
+# Lockfiles: only the workspace root and the example apps keep theirs.
+packages/*/pubspec.lock
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Meta Wearables DAT binaries (downloaded by scripts/fetch-sdk.sh on pod install)
+packages/meta_glasses_ios/ios/Frameworks/

@@ -1,0 +1,27 @@
+name: flutter_meta_glasses_workspace
+description: Ray-Ban Meta glasses for Flutter on Meta Wearables Device Access Toolkit (iOS + Android).
+publish_to: none
+
+environment:
+  sdk: ^3.9.0
+
+workspace:
+  - packages/meta_glasses
+  - packages/meta_glasses/example
+  - packages/meta_glasses_platform_interface
+  - packages/meta_glasses_android
+  - packages/meta_glasses_ios
+
+dev_dependencies:
+  melos: ^7.0.0
+
+melos:
+  scripts:
+    analyze:
+      run: dart analyze --fatal-infos .
+      description: Static analysis of every package.
+    test:
+      run: dart run melos exec --dir-exists=test -- flutter test
+      description: Unit tests of every package.
+    format:
+      run: dart format --set-exit-if-changed .
