@@ -27,6 +27,7 @@ import com.meta.wearable.dat.core.types.DeviceCompatibility
 import com.meta.wearable.dat.core.types.DeviceSessionError
 import com.meta.wearable.dat.core.types.LinkState
 import com.meta.wearable.dat.core.types.Permission
+import com.meta.wearable.dat.core.types.PermissionError
 import com.meta.wearable.dat.core.types.PermissionStatus
 import com.meta.wearable.dat.core.types.RegistrationState
 import com.meta.wearable.dat.core.types.WearablesError
@@ -44,7 +45,14 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-class GlassesException(val code: String, message: String) : Exception(message)
+/** Diagnostics in Logcat (tag MetaGlasses): every error and every session/camera transition. */
+internal fun glassesLog(message: String) = android.util.Log.i("MetaGlasses", message)
+
+class GlassesException(val code: String, message: String) : Exception(message) {
+  init {
+    android.util.Log.e("MetaGlasses", "$code: $message")
+  }
+}
 
 data class CameraConfig(val quality: String = "medium", val frameRate: Int = 15) {
   val videoQuality: VideoQuality
@@ -122,6 +130,7 @@ class GlassesController(
       Wearables.registrationState.collect { state ->
         // Unregistering stops every session; after authorizing again the camera never opened on
         // the iPhone. A stale selector is one suspect: each new registration gets a fresh one.
+        glassesLog("registration → $state, devices: ${Wearables.devices.value.size}")
         if (state == RegistrationState.REGISTERED && lastRegistration != RegistrationState.REGISTERED) renewSelector()
         lastRegistration = state
         refreshPermission()
@@ -216,12 +225,13 @@ class GlassesController(
     if (Wearables.registrationState.value != RegistrationState.REGISTERED) {
       throw GlassesException("NOT_REGISTERED", "Primero autoriza la app en Meta AI (register()).")
     }
-    val result = lock.withLock { host.launchForResult(Wearables.RequestPermissionContract(), Permission.CAMERA) }
-    val status = result?.getOrNull()
-    if (status == null) {
-      val error = result?.errorOrNull()
-      throw GlassesException("NO_DEVICE", "No se pudo pedir el permiso: ${error?.description ?: "sin respuesta"}. ${diagnose()}")
+    // Meta AI asks the glasses for the permission: with none linked to this app the SDK waits and
+    // ends in REQUEST_TIMEOUT (found on the iPhone). Fail at once with the reason instead.
+    if (Wearables.devices.value.isEmpty()) {
+      throw GlassesException("NO_DEVICE", "No se puede pedir el permiso: ${diagnose()}")
     }
+    val result = lock.withLock { host.launchForResult(Wearables.RequestPermissionContract(), Permission.CAMERA) }
+    val status = result?.getOrNull() ?: throw permissionError(result?.errorOrNull())
     cameraPermission = if (status is PermissionStatus.Granted) "granted" else "denied"
     publish()
     return cameraPermission
@@ -270,6 +280,7 @@ class GlassesController(
       scope.launch {
         newSession.state.collect { state ->
           if (session !== newSession) return@collect
+          glassesLog("session → $state")
           sessionState = state
           if (state == DeviceSessionState.STOPPED) {
             releaseCamera()
@@ -363,6 +374,7 @@ class GlassesController(
       scope.launch {
         stream.state.collect { state ->
           if (camera !== newCamera) return@collect
+          glassesLog("camera → $state")
           streamState = state
           if (state == StreamState.STARTING || state == StreamState.STARTED || state == StreamState.STREAMING) {
             wasActive = true
@@ -566,7 +578,10 @@ class GlassesController(
       else -> Unit
     }
     val list = devices()
-    if (list.isEmpty()) return "Meta AI no ve lentes: ábrela y comprueba que tus lentes están vinculados."
+    // Only one Wearables DAT app can use the glasses at a time (Meta's BirdSpotter sample).
+    if (list.isEmpty()) {
+      return "Esta app no ve tus lentes. Si otra app que usa los lentes está abierta o autorizada, ciérrala o quítale la autorización; si no, abre Meta AI y comprueba que tus lentes están vinculados y encendidos."
+    }
     val reasons = list.map { device ->
       val name = device.name.ifEmpty { "Lentes" }
       when {
@@ -596,6 +611,18 @@ class GlassesController(
     StreamState.PAUSED -> "paused"
     StreamState.STOPPING -> "stopping"
     StreamState.STOPPED, StreamState.CLOSED -> "stopped"
+  }
+
+  private fun permissionError(error: PermissionError?): GlassesException = when (error) {
+    PermissionError.NO_DEVICE, PermissionError.NO_DEVICE_WITH_CONNECTION, PermissionError.CONNECTION_ERROR ->
+      GlassesException("NO_DEVICE", "No se pudo pedir el permiso (${error.description}). ${diagnose()}")
+    PermissionError.META_AI_NOT_INSTALLED ->
+      GlassesException("REGISTRATION_FAILED", "Instala la app Meta AI y vincula tus lentes.")
+    PermissionError.REQUEST_IN_PROGRESS ->
+      GlassesException("BUSY", "Ya hay una solicitud de permiso abierta en Meta AI.")
+    PermissionError.REQUEST_TIMEOUT ->
+      GlassesException("TIMEOUT", "Meta AI no respondió a la solicitud de permiso. ${diagnose()}")
+    else -> GlassesException("PERMISSION_DENIED", "No se pudo pedir el permiso: ${error?.description ?: "sin respuesta"}.")
   }
 
   private fun sessionError(error: DeviceSessionError?): GlassesException = when (error) {

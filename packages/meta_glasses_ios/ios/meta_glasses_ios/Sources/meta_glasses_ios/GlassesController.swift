@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import os.log
 import MWDATCamera
 import MWDATCore
 import UIKit
@@ -12,12 +13,17 @@ import MWDATMockDevice
 
 // MARK: - Errors
 
+/// Diagnostics in the device console (Console.app, or `xcrun devicectl … --console` with
+/// OS_ACTIVITY_DT_MODE=YES): every error and every session/camera transition.
+let glassesLog = Logger(subsystem: "dev.franciscodlx.meta-glasses", category: "glasses")
+
 struct GlassesError: Error {
   let code: String
   let message: String
   init(_ code: String, _ message: String) {
     self.code = code
     self.message = message
+    glassesLog.error("\(code, privacy: .public): \(message, privacy: .public)")
   }
 }
 
@@ -133,6 +139,7 @@ final class GlassesController {
         // Unregistering stops every session (DAT 1.1.0). On the iPhone, after authorizing again the
         // camera never opened; a stale selector is one suspect, so each new registration gets a
         // fresh one, created early enough to find the glasses while the person grants permission.
+        glassesLog.info("registration → \(String(describing: state), privacy: .public), devices: \(Wearables.shared.devices.count)")
         if state == .registered, lastRegistration != .registered { self.renewSelector() }
         lastRegistration = state
         await self.refreshPermission()
@@ -256,13 +263,33 @@ final class GlassesController {
     guard Wearables.shared.registrationState == .registered else {
       throw GlassesError("NOT_REGISTERED", "Primero autoriza la app en Meta AI (register()).")
     }
+    // Meta AI asks the glasses for the permission: with none linked to this app the SDK waits and
+    // ends in requestTimeout (found on the iPhone). Fail at once with the reason instead.
+    guard !Wearables.shared.devices.isEmpty else {
+      throw GlassesError("NO_DEVICE", "No se puede pedir el permiso: \(diagnose())")
+    }
     do {
       let status = try await Wearables.shared.requestPermission(.camera)
       cameraPermission = status == .granted ? "granted" : "denied"
       publish()
       return cameraPermission
     } catch {
-      throw GlassesError("NO_DEVICE", "No se pudo pedir el permiso: \(error.description). \(diagnose())")
+      throw permissionError(error)
+    }
+  }
+
+  private func permissionError(_ error: PermissionError) -> GlassesError {
+    switch error {
+    case .noDevice, .noDeviceWithConnection, .connectionError:
+      return GlassesError("NO_DEVICE", "No se pudo pedir el permiso (\(error.description)). \(diagnose())")
+    case .metaAINotInstalled:
+      return GlassesError("REGISTRATION_FAILED", "Instala la app Meta AI y vincula tus lentes.")
+    case .requestInProgress:
+      return GlassesError("BUSY", "Ya hay una solicitud de permiso abierta en Meta AI.")
+    case .requestTimeout:
+      return GlassesError("TIMEOUT", "Meta AI no respondió a la solicitud de permiso. \(diagnose())")
+    default:
+      return GlassesError("PERMISSION_DENIED", "No se pudo pedir el permiso: \(error.description).")
     }
   }
 
@@ -310,6 +337,7 @@ final class GlassesController {
     sessionToken = newSession.statePublisher.listen { [weak self] state in
       Task { @MainActor in
         guard let self, self.session === newSession else { return }
+        glassesLog.info("session → \(String(describing: state), privacy: .public)")
         self.sessionState = state
         if state == .stopped {
           self.releaseCamera(reason: GlassesError("SESSION_FAILED", "La sesión con los lentes terminó."))
@@ -408,6 +436,7 @@ final class GlassesController {
       stream.statePublisher.listen { [weak self] state in
         Task { @MainActor in
           guard let self, self.camera === added else { return }
+          glassesLog.info("camera → \(String(describing: state), privacy: .public)")
           self.streamState = state
           if state == .starting || state == .streaming { wasActive = true }
           // A stream that stopped on its own (link lost, glasses folded) still holds the camera
@@ -612,7 +641,9 @@ final class GlassesController {
     }
     let ids = Wearables.shared.devices
     guard !ids.isEmpty else {
-      return "Meta AI no ve lentes: ábrela y comprueba que tus lentes están vinculados."
+      // Only one Wearables DAT app can use the glasses at a time (Meta's BirdSpotter sample): with
+      // another app registered, this one sees no glasses (found on the iPhone with two demos).
+      return "Esta app no ve tus lentes. Si otra app que usa los lentes está abierta o autorizada, ciérrala o quítale la autorización; si no, abre Meta AI y comprueba que tus lentes están vinculados y encendidos."
     }
     var reasons: [String] = []
     for id in ids {

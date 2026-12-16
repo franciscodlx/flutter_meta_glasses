@@ -2,50 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>CFBundleURLTypes</key>
-	<array>
-		<dict>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>metaglassesexample</string>
-			</array>
-		</dict>
-	</array>
-	<key>MWDAT</key>
-	<dict>
-		<!-- Meta AI returns here after registration and permission requests. -->
-		<key>AppLinkURLScheme</key>
-		<string>metaglassesexample://</string>
-		<!-- Empty in Developer Mode; your app's values from the Wearables Developer Center otherwise. -->
-		<key>MetaAppID</key>
-		<string></string>
-		<key>ClientToken</key>
-		<string></string>
-		<key>TeamID</key>
-		<string>$(DEVELOPMENT_TEAM)</string>
-	</dict>
-	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>Se usa Bluetooth para conectar con tus lentes Meta.</string>
-	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>Se usa Bluetooth para conectar con tus lentes Meta.</string>
-	<!-- The glasses stream video over local Wi-Fi: without these iOS blocks it. -->
-	<key>NSBonjourServices</key>
-	<array>
-		<string>_bonjour._tcp</string>
-	</array>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>Permite que tu teléfono encuentre tus lentes por Wi-Fi y reciba su cámara.</string>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>bluetooth-central</string>
-		<string>bluetooth-peripheral</string>
-	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Meta Glasses</string>
+	<string>Glasses Flutter</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -60,10 +22,40 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>metaglassesexample</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>MWDAT</key>
+	<dict>
+		<key>AppLinkURLScheme</key>
+		<string>metaglassesexample://</string>
+		<key>ClientToken</key>
+		<string></string>
+		<key>MetaAppID</key>
+		<string></string>
+		<key>TeamID</key>
+		<string>$(DEVELOPMENT_TEAM)</string>
+	</dict>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Se usa Bluetooth para conectar con tus lentes Meta.</string>
+	<key>NSBluetoothPeripheralUsageDescription</key>
+	<string>Se usa Bluetooth para conectar con tus lentes Meta.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_bonjour._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Permite que tu teléfono encuentre tus lentes por Wi-Fi y reciba su cámara.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -87,6 +79,11 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>bluetooth-central</string>
+		<string>bluetooth-peripheral</string>
+	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
