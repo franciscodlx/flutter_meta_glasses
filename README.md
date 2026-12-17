@@ -89,7 +89,7 @@ La misma API y los mismos códigos de error en cada plataforma:
 | React Native (y Expo) | [rn-meta-glasses](https://github.com/franciscodlx/rn-meta-glasses) |
 | Flutter | **este repo** |
 | Capacitor / Ionic | [capacitor-meta-glasses](https://github.com/franciscodlx/capacitor-meta-glasses) |
-| NativeScript (Angular y Vue) | en construcción |
+| NativeScript (Angular y Vue) | [nativescript-meta-glasses](https://github.com/franciscodlx/nativescript-meta-glasses) |
 | NativePHP Mobile | en construcción |
 | Vue Native | en construcción |
 
