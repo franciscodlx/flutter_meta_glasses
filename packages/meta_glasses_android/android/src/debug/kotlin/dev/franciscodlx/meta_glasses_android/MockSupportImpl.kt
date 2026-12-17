@@ -12,6 +12,7 @@ import java.io.File
 
 class MockSupportImpl : MockSupport {
   private var glasses: MockGlasses? = null
+  private var image: Uri? = null
 
   override val enabled: Boolean
     get() = glasses != null
@@ -29,20 +30,25 @@ class MockSupportImpl : MockSupport {
       glasses = paired
     }
     // The mock opens files itself: it needs real file URIs, not asset paths (Meta's docs).
-    val image = if (imageUri.isNotEmpty()) Uri.parse(imageUri) else Uri.fromFile(sample(context, "mock-glasses.jpg"))
-    glasses?.services?.camera?.setCapturedImage(image)
+    val captured = if (imageUri.isNotEmpty()) Uri.parse(imageUri) else Uri.fromFile(sample(context, "mock-glasses.jpg"))
+    image = captured
+    glasses?.services?.camera?.setCapturedImage(captured)
     // On Android the stream feed must be an H.265 video: a JPEG gives "No video frames available"
     // and a CRITICAL_STREAM_ERROR (found on the emulator). The bundled clip is the sample photo.
     glasses?.services?.camera?.setCameraFeed(Uri.fromFile(sample(context, "mock-glasses.mp4")))
   }
 
   override fun prepareStream(context: Context) {
+    // The mock forgets the captured image when a session ends: photos after a reconnect came
+    // back 1×1 (found on the emulator). Set it again with the feed.
+    image?.let { glasses?.services?.camera?.setCapturedImage(it) }
     glasses?.services?.camera?.setCameraFeed(Uri.fromFile(sample(context, "mock-glasses.mp4")))
   }
 
   override fun disable(context: Context) {
     MockDeviceKit.getInstance(context).disable()
     glasses = null
+    image = null
   }
 
   private fun sample(context: Context, name: String): File {
