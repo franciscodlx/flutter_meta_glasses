@@ -139,7 +139,7 @@ final class GlassesController {
         // Unregistering stops every session (DAT 1.1.0). On the iPhone, after authorizing again the
         // camera never opened; a stale selector is one suspect, so each new registration gets a
         // fresh one, created early enough to find the glasses while the person grants permission.
-        glassesLog.info("registration → \(String(describing: state), privacy: .public), devices: \(Wearables.shared.devices.count)")
+        glassesLog.info("registration → \(self.registrationName(state), privacy: .public), devices: \(Wearables.shared.devices.count)")
         if state == .registered, lastRegistration != .registered { self.renewSelector() }
         lastRegistration = state
         await self.refreshPermission()
@@ -474,12 +474,14 @@ final class GlassesController {
   }
 
   /// Forgets the camera AND detaches it from the session, so a new one can be added.
-  private func releaseCamera(reason: GlassesError) {
+  /// `reason` is only built when a photo is waiting for it: closing the camera on purpose must not
+  /// show up in the console as an error (it did, on the iPhone).
+  private func releaseCamera(reason: @autoclosure () -> GlassesError) {
     let current = camera
     streamTokens.removeAll()
     camera = nil
     streamState = .stopped
-    settlePhoto(.failure(reason))
+    if pendingPhoto != nil { settlePhoto(.failure(reason())) }
     current?.stream.stop()
     current?.stop()
   }
@@ -518,6 +520,7 @@ final class GlassesController {
     guard let jpeg = resized.jpegData(compressionQuality: jpegQuality) else {
       throw GlassesError("CAPTURE_FAILED", "No se pudo codificar la foto.")
     }
+    glassesLog.info("photo \(Int(resized.size.width * resized.scale))×\(Int(resized.size.height * resized.scale)) in \(Int((CFAbsoluteTimeGetCurrent() - start) * 1000)) ms")
     let timestamp = Date().timeIntervalSince1970 * 1000
     let file = FileManager.default.temporaryDirectory.appendingPathComponent("meta-glasses-\(Int(timestamp)).jpg")
     do {

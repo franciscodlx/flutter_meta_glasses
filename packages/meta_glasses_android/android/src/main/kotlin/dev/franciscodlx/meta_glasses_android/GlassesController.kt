@@ -465,6 +465,7 @@ class GlassesController(
       resized.compress(Bitmap.CompressFormat.JPEG, jpegQuality, out)
       out.toByteArray()
     }
+    glassesLog("photo ${resized.width}×${resized.height} in $latencyMs ms")
     val timestamp = System.currentTimeMillis()
     val file = File(context.cacheDir, "meta-glasses-$timestamp.jpg").apply { writeBytes(bytes) }
     return mapOf(
