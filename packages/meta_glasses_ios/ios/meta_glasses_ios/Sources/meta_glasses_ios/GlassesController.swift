@@ -47,7 +47,7 @@ private func sessionError(_ error: DeviceSessionError) -> GlassesError {
   case .noEligibleDevice:
     return GlassesError("NO_DEVICE", "No hay lentes listos para una sesión.")
   case .datAppOnTheGlassesUpdateRequired:
-    return GlassesError("UPDATE_REQUIRED", "Actualiza la app de los lentes desde Meta AI.")
+    return GlassesError("UPDATE_REQUIRED", "Actualiza la app de los lentes: Meta AI → Conexiones de apps (App Connections).")
   case .insufficientSDKVersion:
     return GlassesError("UPDATE_REQUIRED", "Los lentes requieren una versión más nueva de esta app.")
   case .thermalCritical, .thermalEmergency, .peakPowerShutdown, .batteryCritical:
@@ -89,6 +89,9 @@ final class GlassesController {
   private var session: DeviceSession?
   private var sessionState: DeviceSessionState = .idle
   private var sessionToken: (any AnyListenerToken)?
+  private var sessionErrorToken: (any AnyListenerToken)?
+  /// Last error the SDK announced for the current session (its reason for closing it).
+  private var lastSessionError: DeviceSessionError?
   private var glassesAppUpdate = false
 
   private var camera: MWDATCamera.Camera?
@@ -264,7 +267,12 @@ final class GlassesController {
       throw GlassesError("NOT_REGISTERED", "Primero autoriza la app en Meta AI (register()).")
     }
     // Meta AI asks the glasses for the permission: with none linked to this app the SDK waits and
-    // ends in requestTimeout (found on the iPhone). Fail at once with the reason instead.
+    // ends in requestTimeout (found on the iPhone). Fail with the reason instead, after a short
+    // wait: right after register() Meta AI takes a few seconds to list the glasses again (seen on
+    // the iPhone: six NO_DEVICE in a row, then it worked).
+    if Wearables.shared.devices.isEmpty {
+      _ = await waitFor(5) { !Wearables.shared.devices.isEmpty }
+    }
     guard !Wearables.shared.devices.isEmpty else {
       throw GlassesError("NO_DEVICE", "No se puede pedir el permiso: \(diagnose())")
     }
@@ -334,6 +342,16 @@ final class GlassesController {
     let newSession = try await createSession(selector)
     session = newSession
     sessionState = .idle
+    lastSessionError = nil
+    sessionErrorToken = newSession.errorPublisher.listen { [weak self] error in
+      Task { @MainActor in
+        // `.stopped` may have cleared `session` already: still keep the reason of this session.
+        guard let self, self.session == nil || self.session === newSession else { return }
+        glassesLog.error("session error: \(String(describing: error), privacy: .public) — \(error.description, privacy: .public)")
+        self.lastSessionError = error
+        if error == .datAppOnTheGlassesUpdateRequired { self.glassesAppUpdate = true }
+      }
+    }
     sessionToken = newSession.statePublisher.listen { [weak self] state in
       Task { @MainActor in
         guard let self, self.session === newSession else { return }
@@ -343,6 +361,7 @@ final class GlassesController {
           self.releaseCamera(reason: GlassesError("SESSION_FAILED", "La sesión con los lentes terminó."))
           self.session = nil
           self.sessionToken = nil
+          self.sessionErrorToken = nil
         }
         self.publish()
       }
@@ -357,7 +376,11 @@ final class GlassesController {
       self?.sessionState == .started || self?.session == nil
     }
     guard started, session != nil, sessionState == .started else {
+      // Give the SDK's error announcement a moment: it can arrive just after `.stopped`.
+      _ = await waitFor(0.5) { [weak self] in self?.lastSessionError != nil }
+      let reason = lastSessionError
       await stopSession()
+      if let reason { throw sessionError(reason) }
       throw GlassesError(started ? "SESSION_FAILED" : "TIMEOUT", "Los lentes no abrieron la sesión. \(diagnose())")
     }
   }
@@ -387,6 +410,7 @@ final class GlassesController {
     if session === current {
       session = nil
       sessionToken = nil
+      sessionErrorToken = nil
     }
     sessionState = .stopped
   }

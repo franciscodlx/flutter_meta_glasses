@@ -226,7 +226,12 @@ class GlassesController(
       throw GlassesException("NOT_REGISTERED", "Primero autoriza la app en Meta AI (register()).")
     }
     // Meta AI asks the glasses for the permission: with none linked to this app the SDK waits and
-    // ends in REQUEST_TIMEOUT (found on the iPhone). Fail at once with the reason instead.
+    // ends in REQUEST_TIMEOUT (found on the iPhone). Fail with the reason instead, after a short
+    // wait: right after register() Meta AI takes a few seconds to list the glasses again (seen on
+    // the iPhone: six NO_DEVICE in a row, then it worked).
+    if (Wearables.devices.value.isEmpty()) {
+      withTimeoutOrNull(5_000) { Wearables.devices.first { it.isNotEmpty() } }
+    }
     if (Wearables.devices.value.isEmpty()) {
       throw GlassesException("NO_DEVICE", "No se puede pedir el permiso: ${diagnose()}")
     }
@@ -634,7 +639,7 @@ class GlassesController(
     DeviceSessionError.CAPABILITY_DENIED ->
       GlassesException("PERMISSION_DENIED", "Falta el permiso de cámara de los lentes (Meta AI → Conexiones de apps).")
     DeviceSessionError.DAT_APP_ON_THE_GLASSES_UPDATE_REQUIRED ->
-      GlassesException("UPDATE_REQUIRED", "Actualiza la app de los lentes desde Meta AI.")
+      GlassesException("UPDATE_REQUIRED", "Actualiza la app de los lentes: Meta AI → Conexiones de apps (App Connections).")
     DeviceSessionError.INSUFFICIENT_SDK_VERSION ->
       GlassesException("UPDATE_REQUIRED", "Los lentes requieren una versión más nueva de esta app.")
     DeviceSessionError.THERMAL_CRITICAL, DeviceSessionError.THERMAL_EMERGENCY,

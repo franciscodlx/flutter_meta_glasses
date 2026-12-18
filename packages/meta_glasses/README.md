@@ -176,7 +176,7 @@ En builds debug, `enableMock()` empareja unos Ray-Ban Meta virtuales del MockDev
 
 Lo aprendido al probar con lentes reales:
 
-- **Una sola app a la vez.** Solo una app que use el toolkit puede usar los lentes ([documentado por Meta](https://github.com/meta/meta-wearables-dat-ios/tree/main/samples/BirdSpotter)). Si otra está autorizada o abierta, la tuya verá 0 lentes y el permiso no se podrá pedir: `requestCameraPermission()` falla al instante con `noDevice` y `detail` lo explica. Cierra la otra app o quítale la autorización.
+- **Una sola app a la vez.** Solo una app que use el toolkit puede usar los lentes ([documentado por Meta](https://github.com/meta/meta-wearables-dat-ios/tree/main/samples/BirdSpotter)). Si otra está autorizada o abierta, la tuya verá 0 lentes y el permiso no se podrá pedir: `requestCameraPermission()` espera hasta 5 s a que aparezcan y, si no, falla con `noDevice` y `detail` lo explica. Cierra la otra app o quítale la autorización.
 - **La cámara usa la red Wi-Fi de los lentes.** Al transmitir, el teléfono se cambia a esa red: un build debug pierde la conexión con `flutter run`. Prueba con lentes reales en **release** (o con lentes simulados en debug).
 - **La primera foto tarda**: abre sesión, cámara y la red de los lentes. Llama `startCamera()` antes si sabes que vas a necesitar fotos.
 - **Cierra la cámara** cuando no la uses (`stopCamera()`): mantenerla abierta gasta batería y calienta los lentes.
