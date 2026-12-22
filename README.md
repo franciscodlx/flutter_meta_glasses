@@ -90,8 +90,8 @@ La misma API y los mismos códigos de error en cada plataforma:
 | Flutter | **este repo** |
 | Capacitor / Ionic | [capacitor-meta-glasses](https://github.com/franciscodlx/capacitor-meta-glasses) |
 | NativeScript (Angular y Vue) | [nativescript-meta-glasses](https://github.com/franciscodlx/nativescript-meta-glasses) |
-| NativePHP Mobile | en construcción |
-| Vue Native | en construcción |
+| NativePHP Mobile | [nativephp-meta-glasses](https://github.com/franciscodlx/nativephp-meta-glasses) |
+| Vue Native (vue-native.dev) | [vue-native-meta-glasses](https://github.com/franciscodlx/vue-native-meta-glasses) |
 
 ## Licencia
 
