@@ -5,6 +5,7 @@ export 'package:meta_glasses_platform_interface/meta_glasses_platform_interface.
     show
         AudioRoute,
         CameraState,
+        GlassesFrame,
         GlassesPhoto,
         GlassesStatus,
         MetaGlassesErrorCode,

@@ -344,6 +344,71 @@ struct PhotoMessage: Hashable, CustomStringConvertible {
 }
 
 /// Generated class from Pigeon that represents data sent in messages.
+struct FrameMessage: Hashable, CustomStringConvertible {
+  var uri: String
+  var base64: String
+  var width: Int64
+  var height: Int64
+  var bytes: Int64
+  var seq: Int64
+  var timestamp: Int64
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> FrameMessage? {
+    let uri = pigeonVar_list[0] as! String
+    let base64 = pigeonVar_list[1] as! String
+    let width = pigeonVar_list[2] as! Int64
+    let height = pigeonVar_list[3] as! Int64
+    let bytes = pigeonVar_list[4] as! Int64
+    let seq = pigeonVar_list[5] as! Int64
+    let timestamp = pigeonVar_list[6] as! Int64
+
+    return FrameMessage(
+      uri: uri,
+      base64: base64,
+      width: width,
+      height: height,
+      bytes: bytes,
+      seq: seq,
+      timestamp: timestamp
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      uri,
+      base64,
+      width,
+      height,
+      bytes,
+      seq,
+      timestamp,
+    ]
+  }
+  static func == (lhs: FrameMessage, rhs: FrameMessage) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MessagesPigeonInternal.deepEquals(lhs.uri, rhs.uri) && MessagesPigeonInternal.deepEquals(lhs.base64, rhs.base64) && MessagesPigeonInternal.deepEquals(lhs.width, rhs.width) && MessagesPigeonInternal.deepEquals(lhs.height, rhs.height) && MessagesPigeonInternal.deepEquals(lhs.bytes, rhs.bytes) && MessagesPigeonInternal.deepEquals(lhs.seq, rhs.seq) && MessagesPigeonInternal.deepEquals(lhs.timestamp, rhs.timestamp)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("FrameMessage")
+    MessagesPigeonInternal.deepHash(value: uri, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: base64, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: width, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: height, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: bytes, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: seq, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: timestamp, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "FrameMessage(uri: \(String(describing: uri)), base64: \(String(describing: base64)), width: \(String(describing: width)), height: \(String(describing: height)), bytes: \(String(describing: bytes)), seq: \(String(describing: seq)), timestamp: \(String(describing: timestamp)))"
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
 struct AudioRouteMessage: Hashable, CustomStringConvertible {
   var output: String
   var outputName: String
@@ -406,6 +471,8 @@ private class MessagesPigeonCodecReader: FlutterStandardReader {
     case 130:
       return PhotoMessage.fromList(self.readValue() as! [Any?])
     case 131:
+      return FrameMessage.fromList(self.readValue() as! [Any?])
+    case 132:
       return AudioRouteMessage.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -421,8 +488,11 @@ private class MessagesPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? PhotoMessage {
       super.writeByte(130)
       super.writeValue(value.toList())
-    } else if let value = value as? AudioRouteMessage {
+    } else if let value = value as? FrameMessage {
       super.writeByte(131)
+      super.writeValue(value.toList())
+    } else if let value = value as? AudioRouteMessage {
+      super.writeByte(132)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -459,6 +529,8 @@ protocol MetaGlassesHostApi {
   func connect(timeoutMs: Int64) async throws
   func startCamera(quality: String, frameRate: Int64, timeoutMs: Int64) async throws
   func capturePhoto(maxSide: Int64, jpegQuality: Double, includeBase64: Bool, timeoutMs: Int64) async throws -> PhotoMessage
+  func startPreview(fps: Double, maxSide: Int64, jpegQuality: Double, includeBase64: Bool, timeoutMs: Int64) async throws
+  func stopPreview() async throws
   func stopCamera() async throws
   func disconnect() async throws
   func getAudioRoute() async throws -> AudioRouteMessage
@@ -604,6 +676,42 @@ class MetaGlassesHostApiSetup {
     } else {
       capturePhotoChannel.setMessageHandler(nil)
     }
+    let startPreviewChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.meta_glasses_ios.MetaGlassesHostApi.startPreview\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      startPreviewChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let fpsArg = args[0] as! Double
+        let maxSideArg = args[1] as! Int64
+        let jpegQualityArg = args[2] as! Double
+        let includeBase64Arg = args[3] as! Bool
+        let timeoutMsArg = args[4] as! Int64
+        Task { @MainActor in
+          do {
+            try await api.startPreview(fps: fpsArg, maxSide: maxSideArg, jpegQuality: jpegQualityArg, includeBase64: includeBase64Arg, timeoutMs: timeoutMsArg)
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      startPreviewChannel.setMessageHandler(nil)
+    }
+    let stopPreviewChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.meta_glasses_ios.MetaGlassesHostApi.stopPreview\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      stopPreviewChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            try await api.stopPreview()
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      stopPreviewChannel.setMessageHandler(nil)
+    }
     let stopCameraChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.meta_glasses_ios.MetaGlassesHostApi.stopCamera\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
       stopCameraChannel.setMessageHandler { _, reply in
@@ -689,6 +797,8 @@ class MetaGlassesHostApiSetup {
 /// Generated protocol from Pigeon that represents Flutter messages that can be called from Swift.
 protocol MetaGlassesFlutterApiProtocol {
   @MainActor func onStatusChange(status statusArg: StatusMessage) async throws
+  /// One frame of the live preview (startPreview).
+  @MainActor func onFrame(frame frameArg: FrameMessage) async throws
 }
 class MetaGlassesFlutterApi: MetaGlassesFlutterApiProtocol {
   private let binaryMessenger: FlutterBinaryMessenger
@@ -705,6 +815,27 @@ class MetaGlassesFlutterApi: MetaGlassesFlutterApiProtocol {
       let channelName: String = "dev.flutter.pigeon.meta_glasses_ios.MetaGlassesFlutterApi.onStatusChange\(messageChannelSuffix)"
       let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
       channel.sendMessage([statusArg] as [Any?]) { response in
+        guard let listResponse = response as? [Any?] else {
+          continuation.resume(throwing: createConnectionError(withChannelName: channelName))
+          return
+        }
+        if listResponse.count > 1 {
+          let code: String = listResponse[0] as! String
+          let message: String? = nilOrValue(listResponse[1])
+          let details: String? = nilOrValue(listResponse[2])
+          continuation.resume(throwing: PigeonError(code: code, message: message, details: details))
+        } else {
+          continuation.resume()
+        }
+      }
+    }
+  }
+  /// One frame of the live preview (startPreview).
+  @MainActor func onFrame(frame frameArg: FrameMessage) async throws {
+    return try await withCheckedThrowingContinuation { continuation in
+      let channelName: String = "dev.flutter.pigeon.meta_glasses_ios.MetaGlassesFlutterApi.onFrame\(messageChannelSuffix)"
+      let channel = FlutterBasicMessageChannel(name: channelName, binaryMessenger: binaryMessenger, codec: codec)
+      channel.sendMessage([frameArg] as [Any?]) { response in
         guard let listResponse = response as? [Any?] else {
           continuation.resume(throwing: createConnectionError(withChannelName: channelName))
           return

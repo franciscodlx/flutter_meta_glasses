@@ -115,7 +115,9 @@ Para desarrollar basta el **modo desarrollador**: Meta AI → Ajustes → tus le
 | `requestCameraPermission()` | `true` si la persona concede la cámara en Meta AI. |
 | `capturePhoto(...)` | JPEG de lo que ve la persona. Abre sesión y cámara si hace falta. |
 | `connect()` / `startCamera(...)` | Abrir antes de tiempo (la primera foto tarda menos). Opcional. |
-| `stopCamera()` / `disconnect()` | Cerrar la cámara (ahorra batería y calor en los lentes) / la sesión. |
+| `startPreview(...)` / `stopPreview()` | Vista en vivo: JPEG pequeños del stream en `frames` (ver abajo). |
+| `frames` | `Stream<GlassesFrame>` con cada frame de la vista en vivo. |
+| `stopCamera()` / `disconnect()` | Cerrar la cámara (ahorra batería y calor en los lentes) / la sesión. También detienen la vista en vivo. |
 | `getAudioRoute()` | Por dónde suena y escucha el teléfono. |
 | `enableMock(...)` / `disableMock()` | Lentes simulados, solo en builds debug. |
 | `MetaGlassesBuilder` | Widget: configura al montarse y se reconstruye con cada cambio de estado. |
@@ -145,6 +147,19 @@ Parámetros de `capturePhoto` (todos opcionales):
 `GlassesStatus` trae `ready` (registrada + permiso + lentes listos + sin actualizaciones), `registration`, `devices`, `activeDevice`, `session`, `camera`, `cameraPermission`, `updateRequired` y `detail`: qué falta, en una frase que la persona puede resolver.
 
 `getAudioRoute()` solo informa: con los lentes conectados verás `BluetoothA2DPOutput` (sonido por las bocinas de los lentes) o `BluetoothHFP` en una llamada o app de voz, cuando también se usa su micrófono.
+
+### Vista en vivo
+
+```dart
+final sub = glasses.frames.listen((f) => setState(() => frame = f));
+await glasses.startPreview(fps: 8);
+// Image.file(File(frame.path), gaplessPlayback: true)
+await glasses.stopPreview();
+```
+
+Los frames se descartan, nunca se encolan: si tu app no alcanza a pintarlos, recibes menos, no con retraso. Puedes tomar fotos sin detenerla, y si la cámara se reabre (por ejemplo, tras reconectar) sigue sola. Cada frame trae `uri` (archivo temporal; se conservan los últimos 30), `width`, `height`, `bytes`, `seq` y `timestamp` (y `base64` si lo pediste). Con lentes reales en un iPhone 17 Pro, 8 fps pedidos llegan como 6.5–7 fps de 270×480 y ~15–17 KB. Es una vista previa en JPEG, no video: para grabar o mostrar video a 30 fps hace falta decodificar el stream nativo.
+
+Opciones: `fps` (1–15, por defecto 5), `maxSide` (480), `jpegQuality` (0.5), `includeBase64` (false), y las del stream de `capturePhoto` (`quality`, `frameRate`, `timeout`).
 
 ### Errores
 

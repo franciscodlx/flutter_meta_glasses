@@ -225,6 +225,38 @@ class GlassesPhoto {
   );
 }
 
+/// One frame of the live preview: a small JPEG of what the person sees.
+@immutable
+class GlassesFrame {
+  const GlassesFrame({
+    required this.uri,
+    required this.width,
+    required this.height,
+    required this.bytes,
+    required this.seq,
+    required this.timestamp,
+    this.base64,
+  });
+
+  /// file:// JPEG in the app's temporary directory; the last 30 frames are kept.
+  final String uri;
+
+  /// Path of [uri], ready for `File(frame.path)`.
+  String get path => Uri.parse(uri).toFilePath();
+
+  /// Only when `includeBase64` was requested.
+  final String? base64;
+  final int width;
+  final int height;
+  final int bytes;
+
+  /// Increases with every frame sent (frames are dropped, never queued).
+  final int seq;
+
+  /// Epoch milliseconds when the frame was encoded.
+  final int timestamp;
+}
+
 /// Where the phone's audio goes. With the glasses as headset: Bluetooth + their name.
 @immutable
 class AudioRoute {

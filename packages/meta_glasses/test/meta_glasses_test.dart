@@ -79,6 +79,26 @@ class FakePlatform extends MetaGlassesPlatform with MockPlatformInterfaceMixin {
     return photos.isEmpty ? Future.value(photo) : photos.removeAt(0)();
   }
 
+  final frameController = StreamController<GlassesFrame>.broadcast();
+  List<Object?>? lastPreview;
+  int stopPreviewCalls = 0;
+
+  @override
+  Stream<GlassesFrame> get frames => frameController.stream;
+
+  @override
+  Future<void> startPreview({
+    required double fps,
+    required int maxSide,
+    required double jpegQuality,
+    required bool includeBase64,
+    required int timeoutMs,
+  }) async =>
+      lastPreview = [fps, maxSide, jpegQuality, includeBase64, timeoutMs];
+
+  @override
+  Future<void> stopPreview() async => stopPreviewCalls++;
+
   @override
   Future<void> stopCamera() async {}
   @override
@@ -285,5 +305,35 @@ void main() {
         .pump(); // delivers the broadcast event (a microtask) → setState
     await tester.pump(); // rebuilds
     expect(find.text('streaming'), findsOneWidget);
+  });
+
+  group('live preview', () {
+    test('starts with defaults, validates and stops', () async {
+      await glasses.startPreview();
+      expect(platform.lastPreview, [5.0, 480, 0.5, false, 20000]);
+      await glasses.startPreview(fps: 10, maxSide: 320, includeBase64: true);
+      expect(platform.lastPreview, [10.0, 320, 0.5, true, 20000]);
+      expect(
+        () => glasses.startPreview(fps: 30),
+        throwsA(isA<MetaGlassesException>()),
+      );
+      await glasses.stopPreview();
+      expect(platform.stopPreviewCalls, 1);
+    });
+
+    test('forwards frames from the platform', () async {
+      final next = glasses.frames.first;
+      platform.frameController.add(
+        const GlassesFrame(
+          uri: 'file:///tmp/meta-glasses-preview-1.jpg',
+          width: 480,
+          height: 360,
+          bytes: 6000,
+          seq: 1,
+          timestamp: 1,
+        ),
+      );
+      expect((await next).seq, 1);
+    });
   });
 }

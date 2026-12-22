@@ -305,6 +305,80 @@ class PhotoMessage {
   }
 }
 
+class FrameMessage {
+  FrameMessage({
+    required this.uri,
+    required this.base64,
+    required this.width,
+    required this.height,
+    required this.bytes,
+    required this.seq,
+    required this.timestamp,
+  });
+
+  String uri;
+
+  String base64;
+
+  int width;
+
+  int height;
+
+  int bytes;
+
+  int seq;
+
+  int timestamp;
+
+  List<Object?> _toList() {
+    return <Object?>[uri, base64, width, height, bytes, seq, timestamp];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static FrameMessage decode(Object result) {
+    result as List<Object?>;
+    return FrameMessage(
+      uri: result[0]! as String,
+      base64: result[1]! as String,
+      width: result[2]! as int,
+      height: result[3]! as int,
+      bytes: result[4]! as int,
+      seq: result[5]! as int,
+      timestamp: result[6]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! FrameMessage || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(uri, other.uri) &&
+        _deepEquals(base64, other.base64) &&
+        _deepEquals(width, other.width) &&
+        _deepEquals(height, other.height) &&
+        _deepEquals(bytes, other.bytes) &&
+        _deepEquals(seq, other.seq) &&
+        _deepEquals(timestamp, other.timestamp);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'FrameMessage(uri: $uri, base64: $base64, width: $width, height: $height, bytes: $bytes, seq: $seq, timestamp: $timestamp)';
+  }
+}
+
 class AudioRouteMessage {
   AudioRouteMessage({
     required this.output,
@@ -382,8 +456,11 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is PhotoMessage) {
       buffer.putUint8(130);
       writeValue(buffer, value.encode());
-    } else if (value is AudioRouteMessage) {
+    } else if (value is FrameMessage) {
       buffer.putUint8(131);
+      writeValue(buffer, value.encode());
+    } else if (value is AudioRouteMessage) {
+      buffer.putUint8(132);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -398,6 +475,8 @@ class _PigeonCodec extends StandardMessageCodec {
       case 130:
         return PhotoMessage.decode(readValue(buffer)!);
       case 131:
+        return FrameMessage.decode(readValue(buffer)!);
+      case 132:
         return AudioRouteMessage.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -576,6 +655,48 @@ class MetaGlassesHostApi {
     return pigeonVar_replyValue! as PhotoMessage;
   }
 
+  Future<void> startPreview(
+    double fps,
+    int maxSide,
+    double jpegQuality,
+    bool includeBase64,
+    int timeoutMs,
+  ) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.meta_glasses_android.MetaGlassesHostApi.startPreview$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[fps, maxSide, jpegQuality, includeBase64, timeoutMs],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
+  Future<void> stopPreview() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.meta_glasses_android.MetaGlassesHostApi.stopPreview$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+  }
+
   Future<void> stopCamera() async {
     final pigeonVar_channelName =
         'dev.flutter.pigeon.meta_glasses_android.MetaGlassesHostApi.stopCamera$pigeonVar_messageChannelSuffix';
@@ -671,6 +792,9 @@ abstract class MetaGlassesFlutterApi {
 
   void onStatusChange(StatusMessage status);
 
+  /// One frame of the live preview (startPreview).
+  void onFrame(FrameMessage frame);
+
   static void setUp(
     MetaGlassesFlutterApi? api, {
     BinaryMessenger? binaryMessenger,
@@ -693,6 +817,31 @@ abstract class MetaGlassesFlutterApi {
           final StatusMessage arg_status = args[0]! as StatusMessage;
           try {
             api.onStatusChange(arg_status);
+            return wrapResponse(empty: true);
+          } on PlatformException catch (e) {
+            return wrapResponse(error: e);
+          } catch (e) {
+            return wrapResponse(
+              error: PlatformException(code: 'error', message: e.toString()),
+            );
+          }
+        });
+      }
+    }
+    {
+      final pigeonVar_channel = BasicMessageChannel<Object?>(
+        'dev.flutter.pigeon.meta_glasses_android.MetaGlassesFlutterApi.onFrame$messageChannelSuffix',
+        pigeonChannelCodec,
+        binaryMessenger: binaryMessenger,
+      );
+      if (api == null) {
+        pigeonVar_channel.setMessageHandler(null);
+      } else {
+        pigeonVar_channel.setMessageHandler((Object? message) async {
+          final List<Object?> args = message! as List<Object?>;
+          final FrameMessage arg_frame = args[0]! as FrameMessage;
+          try {
+            api.onFrame(arg_frame);
             return wrapResponse(empty: true);
           } on PlatformException catch (e) {
             return wrapResponse(error: e);

@@ -344,6 +344,67 @@ data class PhotoMessage (
 }
 
 /** Generated class from Pigeon that represents data sent in messages. */
+data class FrameMessage (
+  val uri: String,
+  val base64: String,
+  val width: Long,
+  val height: Long,
+  val bytes: Long,
+  val seq: Long,
+  val timestamp: Long
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): FrameMessage {
+      val uri = pigeonVar_list[0] as String
+      val base64 = pigeonVar_list[1] as String
+      val width = pigeonVar_list[2] as Long
+      val height = pigeonVar_list[3] as Long
+      val bytes = pigeonVar_list[4] as Long
+      val seq = pigeonVar_list[5] as Long
+      val timestamp = pigeonVar_list[6] as Long
+      return FrameMessage(uri, base64, width, height, bytes, seq, timestamp)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      uri,
+      base64,
+      width,
+      height,
+      bytes,
+      seq,
+      timestamp,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as FrameMessage
+    return MessagesPigeonUtils.deepEquals(this.uri, other.uri) && MessagesPigeonUtils.deepEquals(this.base64, other.base64) && MessagesPigeonUtils.deepEquals(this.width, other.width) && MessagesPigeonUtils.deepEquals(this.height, other.height) && MessagesPigeonUtils.deepEquals(this.bytes, other.bytes) && MessagesPigeonUtils.deepEquals(this.seq, other.seq) && MessagesPigeonUtils.deepEquals(this.timestamp, other.timestamp)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.uri)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.base64)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.width)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.height)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.bytes)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.seq)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.timestamp)
+    return result
+  }
+  override fun toString(): String {
+    return "FrameMessage(uri=$uri, base64=$base64, width=$width, height=$height, bytes=$bytes, seq=$seq, timestamp=$timestamp)"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
 data class AudioRouteMessage (
   val output: String,
   val outputName: String,
@@ -410,6 +471,11 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
       }
       131.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
+          FrameMessage.fromList(it)
+        }
+      }
+      132.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
           AudioRouteMessage.fromList(it)
         }
       }
@@ -426,8 +492,12 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
         stream.write(130)
         writeValue(stream, value.toList())
       }
-      is AudioRouteMessage -> {
+      is FrameMessage -> {
         stream.write(131)
+        writeValue(stream, value.toList())
+      }
+      is AudioRouteMessage -> {
+        stream.write(132)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -452,6 +522,8 @@ interface MetaGlassesHostApi {
   suspend fun connect(timeoutMs: Long)
   suspend fun startCamera(quality: String, frameRate: Long, timeoutMs: Long)
   suspend fun capturePhoto(maxSide: Long, jpegQuality: Double, includeBase64: Boolean, timeoutMs: Long): PhotoMessage
+  suspend fun startPreview(fps: Double, maxSide: Long, jpegQuality: Double, includeBase64: Boolean, timeoutMs: Long)
+  suspend fun stopPreview()
   suspend fun stopCamera()
   suspend fun disconnect()
   suspend fun getAudioRoute(): AudioRouteMessage
@@ -619,6 +691,48 @@ interface MetaGlassesHostApi {
         }
       }
       run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.meta_glasses_android.MetaGlassesHostApi.startPreview$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val fpsArg = args[0] as Double
+            val maxSideArg = args[1] as Long
+            val jpegQualityArg = args[2] as Double
+            val includeBase64Arg = args[3] as Boolean
+            val timeoutMsArg = args[4] as Long
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                api.startPreview(fpsArg, maxSideArg, jpegQualityArg, includeBase64Arg, timeoutMsArg)
+                listOf(null)
+              } catch (exception: Throwable) {
+                MessagesPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.meta_glasses_android.MetaGlassesHostApi.stopPreview$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                api.stopPreview()
+                listOf(null)
+              } catch (exception: Throwable) {
+                MessagesPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
         val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.meta_glasses_android.MetaGlassesHostApi.stopCamera$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { _, reply ->
@@ -731,6 +845,26 @@ class MetaGlassesFlutterApi(private val binaryMessenger: BinaryMessenger, privat
       val channelName = "dev.flutter.pigeon.meta_glasses_android.MetaGlassesFlutterApi.onStatusChange$separatedMessageChannelSuffix"
       val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
       channel.send(listOf(statusArg)) {
+        if (it is List<*>) {
+          if (it.size > 1) {
+            continuation.resumeWithException(FlutterError(it[0] as String, it[1] as String, it[2] as String?))
+          } else {
+            continuation.resume(Unit)
+          }
+        } else {
+          continuation.resumeWithException(MessagesPigeonUtils.createConnectionError(channelName))
+        } 
+      }
+    }
+  }
+  /** One frame of the live preview (startPreview). */
+  suspend fun onFrame(frameArg: FrameMessage)
+{
+    val separatedMessageChannelSuffix = if (messageChannelSuffix.isNotEmpty()) ".$messageChannelSuffix" else ""
+    return suspendCancellableCoroutine { continuation ->
+      val channelName = "dev.flutter.pigeon.meta_glasses_android.MetaGlassesFlutterApi.onFrame$separatedMessageChannelSuffix"
+      val channel = BasicMessageChannel<Any?>(binaryMessenger, channelName, codec)
+      channel.send(listOf(frameArg)) {
         if (it is List<*>) {
           if (it.size > 1) {
             continuation.resumeWithException(FlutterError(it[0] as String, it[1] as String, it[2] as String?))

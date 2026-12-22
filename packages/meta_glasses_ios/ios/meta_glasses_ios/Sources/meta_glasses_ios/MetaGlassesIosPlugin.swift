@@ -9,10 +9,15 @@ import UIKit
 /// default) or an application delegate, and hands it to the SDK: no Dart round-trip needed.
 public final class MetaGlassesIosPlugin: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate, MetaGlassesHostApi {
   private let flutterApi: MetaGlassesFlutterApi
-  private lazy var controller = GlassesController { [weak self] status in
-    guard let self else { return }
-    Task { @MainActor in try? await self.flutterApi.onStatusChange(status: statusMessage(status)) }
-  }
+  private lazy var controller = GlassesController(
+    emit: { [weak self] status in
+      guard let self else { return }
+      Task { @MainActor in try? await self.flutterApi.onStatusChange(status: statusMessage(status)) }
+    },
+    onFrame: { [weak self] frame in
+      guard let self else { return }
+      Task { @MainActor in try? await self.flutterApi.onFrame(frame: frameMessage(frame)) }
+    })
 
   init(messenger: FlutterBinaryMessenger) {
     flutterApi = MetaGlassesFlutterApi(binaryMessenger: messenger)
@@ -117,6 +122,18 @@ public final class MetaGlassesIosPlugin: NSObject, FlutterPlugin, FlutterSceneLi
     }
   }
 
+  func startPreview(fps: Double, maxSide: Int64, jpegQuality: Double, includeBase64: Bool, timeoutMs: Int64) async throws {
+    try await run {
+      try await $0.startPreview(
+        PreviewConfig(fps: fps, maxSide: CGFloat(maxSide), jpegQuality: CGFloat(jpegQuality), includeBase64: includeBase64),
+        timeout: TimeInterval(timeoutMs) / 1000)
+    }
+  }
+
+  func stopPreview() async throws {
+    try await run { $0.stopPreview() }
+  }
+
   func stopCamera() async throws {
     try await run { $0.stopCamera() }
   }
@@ -168,4 +185,15 @@ private func statusMessage(_ s: [String: Any]) -> StatusMessage {
     updateRequired: s["updateRequired"] as? String ?? "none",
     detail: s["detail"] as? String ?? "",
     mock: s["mock"] as? Bool ?? false)
+}
+
+private func frameMessage(_ f: [String: Any]) -> FrameMessage {
+  FrameMessage(
+    uri: f["uri"] as? String ?? "",
+    base64: f["base64"] as? String ?? "",
+    width: Int64(f["width"] as? Int ?? 0),
+    height: Int64(f["height"] as? Int ?? 0),
+    bytes: Int64(f["bytes"] as? Int ?? 0),
+    seq: Int64(f["seq"] as? Int ?? 0),
+    timestamp: Int64(f["timestamp"] as? Double ?? 0))
 }

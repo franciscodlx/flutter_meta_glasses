@@ -47,6 +47,10 @@ class MetaGlasses {
   /// Every status change pushed by the native side.
   Stream<GlassesStatus> get statusChanges => _platform.statusChanges;
 
+  /// Live preview frames: small JPEGs of what the person sees, while
+  /// [startPreview] runs. Frames are dropped, never queued.
+  Stream<GlassesFrame> get frames => _platform.frames;
+
   Future<T> _call<T>(
     String label,
     Duration deadline,
@@ -178,6 +182,51 @@ class MetaGlasses {
   }
 
   /// Closes the camera (saves battery and heat on the glasses). The session stays.
+  /// Live preview: opens session and camera if needed and sends [fps] small
+  /// JPEG frames per second (1–15) to [frames] until [stopPreview],
+  /// [stopCamera] or [disconnect]. It keeps going when the camera reopens, and
+  /// photos can be taken while it runs.
+  Future<void> startPreview({
+    double fps = 5,
+    int maxSide = 480,
+    double jpegQuality = 0.5,
+    bool includeBase64 = false,
+    Duration timeout = const Duration(seconds: 20),
+  }) {
+    if (!(fps >= 1 && fps <= 15)) {
+      _invalid(MetaGlassesErrorCode.cameraFailed, 'fps va de 1 a 15.');
+    }
+    if (maxSide < 64) {
+      _invalid(
+        MetaGlassesErrorCode.cameraFailed,
+        'maxSide debe ser al menos 64 px.',
+      );
+    }
+    if (!(jpegQuality > 0 && jpegQuality <= 1)) {
+      _invalid(
+        MetaGlassesErrorCode.cameraFailed,
+        'jpegQuality va de 0 (sin incluir) a 1.',
+      );
+    }
+    _checkTimeout(timeout);
+    // Native may need a session (timeout) and then the stream (timeout).
+    return _call(
+      'startPreview',
+      timeout * 2 + Deadlines.overhead,
+      () => _platform.startPreview(
+        fps: fps,
+        maxSide: maxSide,
+        jpegQuality: jpegQuality,
+        includeBase64: includeBase64,
+        timeoutMs: timeout.inMilliseconds,
+      ),
+    );
+  }
+
+  /// Stops the frames; the camera stays open ([stopCamera] closes it).
+  Future<void> stopPreview() =>
+      _call('stopPreview', Deadlines.quick, _platform.stopPreview);
+
   Future<void> stopCamera() =>
       _call('stopCamera', Deadlines.quick, _platform.stopCamera);
 

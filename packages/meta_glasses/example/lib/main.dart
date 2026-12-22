@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show File;
 
 import 'package:material_ui/material_ui.dart';
@@ -35,6 +36,52 @@ class _GlassesScreenState extends State<GlassesScreen> {
   final List<_Log> log = [];
   GlassesPhoto? photo;
   String? busy;
+  GlassesFrame? frame;
+  bool previewing = false;
+  double liveFps = 0;
+  final List<int> frameTimes = [];
+  StreamSubscription<GlassesFrame>? frames;
+
+  @override
+  void initState() {
+    super.initState();
+    // Live preview: every frame replaces the previous one; the measured fps is
+    // what really arrives.
+    frames = glasses.frames.listen((f) {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      frameTimes
+        ..add(now)
+        ..removeWhere((t) => now - t >= 2000);
+      setState(() {
+        frame = f;
+        liveFps = frameTimes.length / 2;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    frames?.cancel();
+    super.dispose();
+  }
+
+  Future<String?> togglePreview() async {
+    if (previewing) {
+      await glasses.stopPreview();
+      setState(() => previewing = false);
+      return 'detenida';
+    }
+    await glasses.startPreview(fps: 8);
+    setState(() => previewing = true);
+    return '8 fps pedidos';
+  }
+
+  // stopCamera and disconnect end the preview natively too.
+  Future<String?> closing(Future<void> Function() fn) async {
+    await fn();
+    setState(() => previewing = false);
+    return null;
+  }
 
   void write(String text, {bool ok = true}) =>
       setState(() => log.insert(0, _Log(text, ok: ok)));
@@ -139,21 +186,29 @@ class _GlassesScreenState extends State<GlassesScreen> {
                 ),
                 button('Medir 5 fotos', on('5 fotos', benchmark)),
                 button('Ruta de audio', on('Ruta de audio', audio)),
+                button(
+                  previewing ? 'Detener vista en vivo' : 'Vista en vivo',
+                  on('Vista en vivo', togglePreview),
+                ),
+                if (previewing && frame != null) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    // gaplessPlayback keeps the previous frame until the next decodes.
+                    child: Image.file(File(frame!.path), gaplessPlayback: true),
+                  ),
+                  Text(
+                    '${frame!.width}×${frame!.height} · ${frame!.bytes ~/ 1024} KB · ${liveFps.toStringAsFixed(1)} fps · #${frame!.seq}',
+                  ),
+                ],
               ]),
               section('3 · Cerrar', [
                 button(
                   'Cerrar cámara',
-                  on(
-                    'Cerrar cámara',
-                    () async => glasses.stopCamera().then((_) => null),
-                  ),
+                  on('Cerrar cámara', () => closing(glasses.stopCamera)),
                 ),
                 button(
                   'Desconectar',
-                  on(
-                    'Desconectar',
-                    () async => glasses.disconnect().then((_) => null),
-                  ),
+                  on('Desconectar', () => closing(glasses.disconnect)),
                 ),
                 button(
                   'Quitar autorización',

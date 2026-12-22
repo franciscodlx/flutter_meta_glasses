@@ -15,6 +15,9 @@ class MetaGlassesIos extends MetaGlassesPlatform
   late final _status = StreamController<GlassesStatus>.broadcast(
     onListen: _listenToNative,
   );
+  late final _frames = StreamController<GlassesFrame>.broadcast(
+    onListen: _listenToNative,
+  );
   var _listening = false;
 
   /// Starts receiving native status pushes. Not in the constructor: Flutter
@@ -36,6 +39,22 @@ class MetaGlassesIos extends MetaGlassesPlatform
 
   @override
   void onStatusChange(StatusMessage status) => _status.add(toStatus(status));
+
+  @override
+  Stream<GlassesFrame> get frames => _frames.stream;
+
+  @override
+  void onFrame(FrameMessage frame) => _frames.add(
+    GlassesFrame(
+      uri: frame.uri,
+      base64: frame.base64.isEmpty ? null : frame.base64,
+      width: frame.width,
+      height: frame.height,
+      bytes: frame.bytes,
+      seq: frame.seq,
+      timestamp: frame.timestamp,
+    ),
+  );
 
   @override
   Future<GlassesStatus> configure() async {
@@ -91,6 +110,18 @@ class MetaGlassesIos extends MetaGlassesPlatform
       timestamp: p.timestamp,
     );
   }
+
+  @override
+  Future<void> startPreview({
+    required double fps,
+    required int maxSide,
+    required double jpegQuality,
+    required bool includeBase64,
+    required int timeoutMs,
+  }) => _api.startPreview(fps, maxSide, jpegQuality, includeBase64, timeoutMs);
+
+  @override
+  Future<void> stopPreview() => _api.stopPreview();
 
   @override
   Future<void> stopCamera() => _api.stopCamera();

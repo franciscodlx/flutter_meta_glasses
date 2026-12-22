@@ -2,6 +2,12 @@
 
 Cada paquete lleva su historial en `packages/*/CHANGELOG.md`; este archivo resume las versiones de la familia. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [SemVer](https://semver.org/lang/es/).
 
+## Sin publicar
+
+### Agregado
+
+- Vista en vivo: JPEG pequeños del stream de la cámara de los lentes (iOS y Android), probada con lentes reales en iPhone.
+
 ## [0.1.0] - Sin publicar
 
 Primera versión de `meta_glasses` y sus paquetes de plataforma.

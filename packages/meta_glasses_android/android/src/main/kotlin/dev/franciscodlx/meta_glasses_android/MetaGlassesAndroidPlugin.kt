@@ -50,6 +50,7 @@ class MetaGlassesAndroidPlugin :
       host = this,
       mock = MockSupportImpl(),
       emit = { status -> scope.launch { runCatching { api.onStatusChange(statusMessage(status)) } } },
+      onFrame = { frame -> scope.launch { runCatching { api.onFrame(frameMessage(frame)) } } },
     )
     MetaGlassesHostApi.setUp(flutterBinding.binaryMessenger, this)
   }
@@ -164,6 +165,11 @@ class MetaGlassesAndroidPlugin :
       )
     }
 
+  override suspend fun startPreview(fps: Double, maxSide: Long, jpegQuality: Double, includeBase64: Boolean, timeoutMs: Long) =
+    run { it.startPreview(PreviewConfig(fps, maxSide.toInt(), (jpegQuality * 100).toInt().coerceIn(1, 100), includeBase64), timeoutMs) }
+
+  override suspend fun stopPreview() = run { it.stopPreview() }
+
   override suspend fun stopCamera() = run { it.stopCamera() }
 
   override suspend fun disconnect() = run { it.disconnect() }
@@ -199,4 +205,14 @@ private fun statusMessage(s: Map<String, Any>) = StatusMessage(
   updateRequired = s["updateRequired"] as String,
   detail = s["detail"] as String,
   mock = s["mock"] as Boolean,
+)
+
+private fun frameMessage(f: Map<String, Any>) = FrameMessage(
+  uri = f["uri"] as? String ?: "",
+  base64 = f["base64"] as? String ?: "",
+  width = (f["width"] as? Number)?.toLong() ?: 0,
+  height = (f["height"] as? Number)?.toLong() ?: 0,
+  bytes = (f["bytes"] as? Number)?.toLong() ?: 0,
+  seq = (f["seq"] as? Number)?.toLong() ?: 0,
+  timestamp = (f["timestamp"] as? Number)?.toLong() ?: 0,
 )

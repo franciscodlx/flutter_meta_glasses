@@ -27,6 +27,9 @@ abstract class MetaGlassesPlatform extends PlatformInterface {
   /// Status pushed by the native side on every change.
   Stream<GlassesStatus> get statusChanges;
 
+  /// Live preview frames pushed by the native side (see [startPreview]).
+  Stream<GlassesFrame> get frames;
+
   Future<GlassesStatus> configure();
   Future<GlassesStatus> getStatus();
   Future<void> register();
@@ -42,6 +45,14 @@ abstract class MetaGlassesPlatform extends PlatformInterface {
     required bool includeBase64,
     required int timeoutMs,
   });
+  Future<void> startPreview({
+    required double fps,
+    required int maxSide,
+    required double jpegQuality,
+    required bool includeBase64,
+    required int timeoutMs,
+  });
+  Future<void> stopPreview();
   Future<void> stopCamera();
   Future<void> disconnect();
   Future<AudioRoute> getAudioRoute();
@@ -60,6 +71,9 @@ class _UnsupportedMetaGlasses extends MetaGlassesPlatform {
 
   @override
   Stream<GlassesStatus> get statusChanges => const Stream.empty();
+
+  @override
+  Stream<GlassesFrame> get frames => const Stream.empty();
 
   @override
   Future<GlassesStatus> configure() async => GlassesStatus.unsupported;
@@ -93,6 +107,18 @@ class _UnsupportedMetaGlasses extends MetaGlassesPlatform {
     required bool includeBase64,
     required int timeoutMs,
   }) async => _fail();
+
+  @override
+  Future<void> startPreview({
+    required double fps,
+    required int maxSide,
+    required double jpegQuality,
+    required bool includeBase64,
+    required int timeoutMs,
+  }) async => _fail();
+
+  @override
+  Future<void> stopPreview() async => _fail();
 
   @override
   Future<void> stopCamera() async => _fail();

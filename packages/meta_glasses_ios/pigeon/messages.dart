@@ -60,6 +60,26 @@ class PhotoMessage {
   int timestamp;
 }
 
+class FrameMessage {
+  FrameMessage({
+    required this.uri,
+    required this.base64,
+    required this.width,
+    required this.height,
+    required this.bytes,
+    required this.seq,
+    required this.timestamp,
+  });
+
+  String uri;
+  String base64;
+  int width;
+  int height;
+  int bytes;
+  int seq;
+  int timestamp;
+}
+
 class AudioRouteMessage {
   AudioRouteMessage({
     required this.output,
@@ -111,6 +131,18 @@ abstract class MetaGlassesHostApi {
   );
 
   @async
+  void startPreview(
+    double fps,
+    int maxSide,
+    double jpegQuality,
+    bool includeBase64,
+    int timeoutMs,
+  );
+
+  @async
+  void stopPreview();
+
+  @async
   void stopCamera();
 
   @async
@@ -130,4 +162,7 @@ abstract class MetaGlassesHostApi {
 @FlutterApi()
 abstract class MetaGlassesFlutterApi {
   void onStatusChange(StatusMessage status);
+
+  /// One frame of the live preview (startPreview).
+  void onFrame(FrameMessage frame);
 }
