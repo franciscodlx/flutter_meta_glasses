@@ -2,13 +2,7 @@
 
 Cada paquete lleva su historial en `packages/*/CHANGELOG.md`; este archivo resume las versiones de la familia. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [SemVer](https://semver.org/lang/es/).
 
-## Sin publicar
-
-### Agregado
-
-- Vista en vivo: JPEG pequeños del stream de la cámara de los lentes (iOS y Android), probada con lentes reales en iPhone.
-
-## [0.1.0] - Sin publicar
+## [0.1.0] - 2026-12-21
 
 Primera versión de `meta_glasses` y sus paquetes de plataforma.
 
@@ -22,5 +16,6 @@ Primera versión de `meta_glasses` y sus paquetes de plataforma.
 - Recuperación de sesión y cámara, reintento acotado de la foto y tope de tiempo en cada llamada.
 - Ruta de audio, lentes simulados en debug y logs de diagnóstico (Console.app / Logcat).
 - Misma API y mismos códigos de error que rn-meta-glasses.
+- Vista en vivo: JPEG pequeños del stream de la cámara de los lentes (iOS y Android), probada con lentes reales en iPhone.
 
 [0.1.0]: https://github.com/franciscodlx/flutter_meta_glasses/releases/tag/v0.1.0
